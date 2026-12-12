@@ -1,0 +1,3374 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Activity,
+  Dumbbell,
+  TrendingUp,
+  User,
+  Calendar as CalendarIcon,
+  Target,
+  Award,
+  BookOpen,
+  Plus,
+  Trash2,
+  Edit2,
+  Copy,
+  Check,
+  CheckCircle2,
+  Clock,
+  Play,
+  Pause,
+  RotateCcw,
+  Download,
+  Upload,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  X,
+  Trophy,
+  Flame,
+  Scale,
+  Camera,
+  ArrowUpRight,
+  Database,
+  LogIn,
+  LogOut,
+  Menu,
+  Zap,
+  AlertCircle,
+  Info,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
+
+// ============================================================================
+// CONSTANTS & INITIAL SEED DATA (Realistic 6-month history for rich charts)
+// ============================================================================
+
+const MUSCLE_GROUPS = ['Грудь', 'Спина', 'Плечи', 'Бицепс', 'Трицепс', 'Ноги', 'Пресс'];
+
+const DEFAULT_EXERCISES = [
+  { id: 'ex-1', name: 'Жим штанги лёжа', muscleGroup: 'Грудь', description: 'Базовое упражнение для развития грудных мышц, передних дельт и трицепсов. Опускайте гриф к нижней части груди под контролем.' },
+  { id: 'ex-2', name: 'Жим гантелей на наклонной', muscleGroup: 'Грудь', description: 'Акцент на верхнюю часть грудных мышц. Угол скамьи 30–45 градусов, плавная амплитуда.' },
+  { id: 'ex-3', name: 'Сведение рук в кроссовере', muscleGroup: 'Грудь', description: 'Изолирующее упражнение для проработки внутренней и нижней части груди.' },
+  { id: 'ex-4', name: 'Подтягивания', muscleGroup: 'Спина', description: 'Классическое упражнение для ширины спины (широчайшие) и бицепсов. Возможна работа с дополнительным весом.' },
+  { id: 'ex-5', name: 'Тяга штанги в наклоне', muscleGroup: 'Спина', description: 'Развивает толщину спины, ромбовидные и трапециевидные мышцы. Держите спину нейтральной.' },
+  { id: 'ex-6', name: 'Тяга верхнего блока', muscleGroup: 'Спина', description: 'Тяга широким хватом к верху груди. Отличная альтернатива и дополнение к подтягиваниям.' },
+  { id: 'ex-7', name: 'Армейский жим стоя', muscleGroup: 'Плечи', description: 'Базовый жим штанги вверх для переднего и среднего пучков дельтовидных мышц.' },
+  { id: 'ex-8', name: 'Махи гантелями в стороны', muscleGroup: 'Плечи', description: 'Изолированная проработка среднего пучка дельт для визуальной ширины плеч.' },
+  { id: 'ex-9', name: 'Подъём штанги на бицепс', muscleGroup: 'Бицепс', description: 'Базовое упражнение для двуглавой мышцы плеча. Локти фиксированы у корпуса.' },
+  { id: 'ex-10', name: 'Молотковые сгибания', muscleGroup: 'Бицепс', description: 'Сгибания с гантелями нейтральным хватом для брахиалиса и предплечий.' },
+  { id: 'ex-11', name: 'Французский жим', muscleGroup: 'Трицепс', description: 'Изолированное разгибание рук со штангой лёжа для длинной головки трицепса.' },
+  { id: 'ex-12', name: 'Разгибания на блоке', muscleGroup: 'Трицепс', description: 'Точечная нагрузка на трицепс с канатной или прямой рукоятью.' },
+  { id: 'ex-13', name: 'Приседания со штангой', muscleGroup: 'Ноги', description: 'Главное базовое упражнение для квадрицепсов, ягодиц и общей силы корпуса.' },
+  { id: 'ex-14', name: 'Жим ногами в тренажёре', muscleGroup: 'Ноги', description: 'Безопасная прогрузка ног большими весами без осевой нагрузки на позвоночник.' },
+  { id: 'ex-15', name: 'Румынская тяга', muscleGroup: 'Ноги', description: 'Базовое упражнение для бицепса бедра и ягодичных мышц.' },
+  { id: 'ex-16', name: 'Скручивания на пресс', muscleGroup: 'Пресс', description: 'Классическое упражнение на прямую мышцу живота с контролируемым выдохом.' },
+  { id: 'ex-17', name: 'Подъём ног в висе', muscleGroup: 'Пресс', description: 'Эффективная нагрузка на нижнюю часть пресса и сгибатели бедра.' },
+];
+
+const toISODate = (daysAgo = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split('T')[0];
+};
+
+const INITIAL_WORKOUTS = [
+  {
+    id: 'w-1',
+    date: toISODate(145),
+    title: 'Грудь + Трицепс (Старт)',
+    duration: 58,
+    muscleGroups: ['Грудь', 'Трицепс'],
+    notes: 'Хорошее начало цикла, умеренные веса.',
+    exercises: [
+      {
+        id: 'we-101',
+        exerciseId: 'ex-1',
+        name: 'Жим штанги лёжа',
+        muscleGroup: 'Грудь',
+        restSeconds: 120,
+        completed: true,
+        sets: [
+          { id: 's-1', weight: 65, reps: 10, completed: true },
+          { id: 's-2', weight: 70, reps: 8, completed: true },
+          { id: 's-3', weight: 70, reps: 8, completed: true },
+        ],
+      },
+      {
+        id: 'we-102',
+        exerciseId: 'ex-12',
+        name: 'Разгибания на блоке',
+        muscleGroup: 'Трицепс',
+        restSeconds: 60,
+        completed: true,
+        sets: [
+          { id: 's-4', weight: 25, reps: 12, completed: true },
+          { id: 's-5', weight: 25, reps: 12, completed: true },
+          { id: 's-6', weight: 25, reps: 10, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-2',
+    date: toISODate(110),
+    title: 'Спина + Бицепс',
+    duration: 62,
+    muscleGroups: ['Спина', 'Бицепс'],
+    notes: 'Подтягивания с небольшим доп. весом.',
+    exercises: [
+      {
+        id: 'we-201',
+        exerciseId: 'ex-4',
+        name: 'Подтягивания',
+        muscleGroup: 'Спина',
+        restSeconds: 120,
+        completed: true,
+        sets: [
+          { id: 's-21', weight: 5, reps: 8, completed: true },
+          { id: 's-22', weight: 5, reps: 8, completed: true },
+          { id: 's-23', weight: 5, reps: 7, completed: true },
+        ],
+      },
+      {
+        id: 'we-202',
+        exerciseId: 'ex-9',
+        name: 'Подъём штанги на бицепс',
+        muscleGroup: 'Бицепс',
+        restSeconds: 75,
+        completed: true,
+        sets: [
+          { id: 's-24', weight: 30, reps: 10, completed: true },
+          { id: 's-25', weight: 30, reps: 10, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-3',
+    date: toISODate(75),
+    title: 'Ноги + Плечи',
+    duration: 65,
+    muscleGroups: ['Ноги', 'Плечи'],
+    notes: 'Глубокий присед, уверенный темп.',
+    exercises: [
+      {
+        id: 'we-301',
+        exerciseId: 'ex-13',
+        name: 'Приседания со штангой',
+        muscleGroup: 'Ноги',
+        restSeconds: 150,
+        completed: true,
+        sets: [
+          { id: 's-31', weight: 90, reps: 8, completed: true },
+          { id: 's-32', weight: 95, reps: 8, completed: true },
+          { id: 's-33', weight: 95, reps: 6, completed: true },
+        ],
+      },
+      {
+        id: 'we-302',
+        exerciseId: 'ex-7',
+        name: 'Армейский жим стоя',
+        muscleGroup: 'Плечи',
+        restSeconds: 90,
+        completed: true,
+        sets: [
+          { id: 's-34', weight: 42.5, reps: 8, completed: true },
+          { id: 's-35', weight: 42.5, reps: 8, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-4',
+    date: toISODate(40),
+    title: 'Грудь — Силовая',
+    duration: 60,
+    muscleGroups: ['Грудь', 'Трицепс'],
+    notes: 'Вышел на 80 кг в рабочем жиме.',
+    exercises: [
+      {
+        id: 'we-401',
+        exerciseId: 'ex-1',
+        name: 'Жим штанги лёжа',
+        muscleGroup: 'Грудь',
+        restSeconds: 150,
+        completed: true,
+        sets: [
+          { id: 's-41', weight: 75, reps: 8, completed: true },
+          { id: 's-42', weight: 80, reps: 6, completed: true },
+          { id: 's-43', weight: 80, reps: 6, completed: true },
+        ],
+      },
+      {
+        id: 'we-402',
+        exerciseId: 'ex-2',
+        name: 'Жим гантелей на наклонной',
+        muscleGroup: 'Грудь',
+        restSeconds: 90,
+        completed: true,
+        sets: [
+          { id: 's-44', weight: 26, reps: 10, completed: true },
+          { id: 's-45', weight: 26, reps: 10, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-5',
+    date: toISODate(18),
+    title: 'Спина + Подтягивания',
+    duration: 55,
+    muscleGroups: ['Спина', 'Бицепс'],
+    notes: 'Прибавка в подтягиваниях с весом +10 кг.',
+    exercises: [
+      {
+        id: 'we-501',
+        exerciseId: 'ex-4',
+        name: 'Подтягивания',
+        muscleGroup: 'Спина',
+        restSeconds: 120,
+        completed: true,
+        sets: [
+          { id: 's-51', weight: 10, reps: 9, completed: true },
+          { id: 's-52', weight: 10, reps: 8, completed: true },
+          { id: 's-53', weight: 10, reps: 8, completed: true },
+        ],
+      },
+      {
+        id: 'we-502',
+        exerciseId: 'ex-5',
+        name: 'Тяга штанги в наклоне',
+        muscleGroup: 'Спина',
+        restSeconds: 90,
+        completed: true,
+        sets: [
+          { id: 's-54', weight: 70, reps: 8, completed: true },
+          { id: 's-55', weight: 70, reps: 8, completed: true },
+          { id: 's-56', weight: 70, reps: 8, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-6',
+    date: toISODate(6),
+    title: 'Ноги + Пресс',
+    duration: 68,
+    muscleGroups: ['Ноги', 'Пресс'],
+    notes: 'Новый личный рекорд в приседаниях!',
+    exercises: [
+      {
+        id: 'we-601',
+        exerciseId: 'ex-13',
+        name: 'Приседания со штангой',
+        muscleGroup: 'Ноги',
+        restSeconds: 180,
+        completed: true,
+        sets: [
+          { id: 's-61', weight: 100, reps: 8, completed: true },
+          { id: 's-62', weight: 105, reps: 6, completed: true },
+          { id: 's-63', weight: 105, reps: 6, completed: true },
+        ],
+      },
+      {
+        id: 'we-602',
+        exerciseId: 'ex-17',
+        name: 'Подъём ног в висе',
+        muscleGroup: 'Пресс',
+        restSeconds: 60,
+        completed: true,
+        sets: [
+          { id: 's-64', weight: 0, reps: 15, completed: true },
+          { id: 's-65', weight: 0, reps: 15, completed: true },
+          { id: 's-66', weight: 0, reps: 14, completed: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'w-7',
+    date: toISODate(2),
+    title: 'Грудь + Плечи (PR день)',
+    duration: 64,
+    muscleGroups: ['Грудь', 'Плечи', 'Трицепс'],
+    notes: 'Уверенный жим 85 кг × 6, плечи стабильно.',
+    exercises: [
+      {
+        id: 'we-701',
+        exerciseId: 'ex-1',
+        name: 'Жим штанги лёжа',
+        muscleGroup: 'Грудь',
+        restSeconds: 150,
+        completed: true,
+        sets: [
+          { id: 's-71', weight: 80, reps: 8, completed: true },
+          { id: 's-72', weight: 85, reps: 6, completed: true },
+          { id: 's-73', weight: 85, reps: 6, completed: true },
+        ],
+      },
+      {
+        id: 'we-702',
+        exerciseId: 'ex-7',
+        name: 'Армейский жим стоя',
+        muscleGroup: 'Плечи',
+        restSeconds: 90,
+        completed: true,
+        sets: [
+          { id: 's-74', weight: 45, reps: 8, completed: true },
+          { id: 's-75', weight: 45, reps: 8, completed: true },
+          { id: 's-76', weight: 45, reps: 7, completed: true },
+        ],
+      },
+      {
+        id: 'we-703',
+        exerciseId: 'ex-11',
+        name: 'Французский жим',
+        muscleGroup: 'Трицепс',
+        restSeconds: 75,
+        completed: true,
+        sets: [
+          { id: 's-77', weight: 32.5, reps: 10, completed: true },
+          { id: 's-78', weight: 32.5, reps: 10, completed: true },
+        ],
+      },
+    ],
+  },
+];
+
+const INITIAL_BODY_LOGS = [
+  { id: 'b-1', date: toISODate(140), weight: 81.4, chest: 101, waist: 86.5, arms: 36.2, shoulders: 118, hips: 99, legs: 58.5 },
+  { id: 'b-2', date: toISODate(100), weight: 80.2, chest: 102, waist: 84.5, arms: 36.8, shoulders: 119, hips: 98.5, legs: 59.0 },
+  { id: 'b-3', date: toISODate(60), weight: 79.1, chest: 103, waist: 82.8, arms: 37.3, shoulders: 120.5, hips: 98, legs: 59.5 },
+  { id: 'b-4', date: toISODate(25), weight: 78.4, chest: 103.8, waist: 81.4, arms: 37.8, shoulders: 121.5, hips: 97.5, legs: 60.2 },
+  { id: 'b-5', date: toISODate(1), weight: 77.9, chest: 104.5, waist: 80.5, arms: 38.2, shoulders: 122, hips: 97.2, legs: 60.8 },
+];
+
+const INITIAL_GOALS = [
+  { id: 'g-1', type: 'weight', title: 'Жим лёжа 90 кг', exerciseId: 'ex-1', targetValue: 90, unit: 'кг' },
+  { id: 'g-2', type: 'reps', title: 'Подтягивания 12 повторений', exerciseId: 'ex-4', targetValue: 12, unit: 'повт.' },
+  { id: 'g-3', type: 'frequency', title: '3 тренировки в неделю', targetValue: 3, unit: 'трен/нед' },
+  { id: 'g-4', type: 'total_workouts', title: '10 тренировок в дневнике', targetValue: 10, unit: 'трен.' },
+  { id: 'g-5', type: 'body', title: 'Снизить вес тела до 76 кг', bodyField: 'weight', startValue: 81.4, targetValue: 76, unit: 'кг' },
+];
+
+const INITIAL_PLANNED = [
+  { id: 'p-1', date: toISODate(-1), title: 'Спина + Бицепс (План)', muscleGroups: ['Спина', 'Бицепс'], status: 'planned' },
+  { id: 'p-2', date: toISODate(-3), title: 'Ноги — База (План)', muscleGroups: ['Ноги', 'Пресс'], status: 'planned' },
+  { id: 'p-3', date: toISODate(9), title: 'Кардио + Пресс', muscleGroups: ['Пресс'], status: 'missed' },
+];
+
+const BODY_METRICS = [
+  { key: 'weight', label: 'Вес тела', unit: 'кг' },
+  { key: 'chest', label: 'Грудь', unit: 'см' },
+  { key: 'waist', label: 'Талия', unit: 'см' },
+  { key: 'arms', label: 'Руки', unit: 'см' },
+  { key: 'shoulders', label: 'Плечи', unit: 'см' },
+  { key: 'hips', label: 'Бёдра', unit: 'см' },
+  { key: 'legs', label: 'Ноги', unit: 'см' },
+];
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+const calcExerciseVolume = (ex) =>
+  (ex.sets || []).reduce((acc, s) => acc + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
+
+const calcWorkoutVolume = (w) =>
+  (w.exercises || []).reduce((acc, ex) => acc + calcExerciseVolume(ex), 0);
+
+const calcEst1RM = (weight, reps) => {
+  const w = Number(weight) || 0;
+  const r = Number(reps) || 0;
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return w;
+  return Math.round(w * (1 + r / 30) * 10) / 10;
+};
+
+const formatDateRu = (iso) => {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}.${m}.${y}`;
+};
+
+const formatTimer = (sec) => {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
+
+const playBeep = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch (e) {
+    // ignore audio errors
+  }
+};
+
+const SUPABASE_SQL_SCHEMA = `-- Выполните этот SQL в Supabase SQL Editor для хранения данных FITTRACK
+create table if not exists fittrack_user_data (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table fittrack_user_data enable row level security;
+
+create policy "Users can view own fittrack data"
+  on fittrack_user_data for select
+  using (auth.uid() = user_id);
+
+create policy "Users can insert own fittrack data"
+  on fittrack_user_data for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update own fittrack data"
+  on fittrack_user_data for update
+  using (auth.uid() = user_id);`;
+
+// ============================================================================
+// MAIN APPLICATION
+// ============================================================================
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const [supabaseModalOpen, setSupabaseModalOpen] = useState(false);
+  const [sbConfig, setSbConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('fittrack_sb_config');
+      return saved ? JSON.parse(saved) : { url: '', anonKey: '' };
+    } catch {
+      return { url: '', anonKey: '' };
+    }
+  });
+  const [sbSession, setSbSession] = useState(() => {
+    try {
+      const saved = localStorage.getItem('fittrack_sb_session');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [authMode, setAuthMode] = useState('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [syncStatus, setSyncStatus] = useState('local');
+
+  const storageKey = sbSession?.user?.id ? `fittrack_data_${sbSession.user.id}` : 'fittrack_data_guest';
+
+  const loadInitialState = (key) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return {
+      workouts: INITIAL_WORKOUTS,
+      exercises: DEFAULT_EXERCISES,
+      bodyLogs: INITIAL_BODY_LOGS,
+      photos: [],
+      goals: INITIAL_GOALS,
+      plannedWorkouts: INITIAL_PLANNED,
+    };
+  };
+
+  const [data, setData] = useState(() => loadInitialState(storageKey));
+
+  useEffect(() => {
+    setData(loadInitialState(storageKey));
+  }, [storageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+    } catch {
+      // ignore quota errors
+    }
+
+    if (sbConfig.url && sbConfig.anonKey && sbSession?.access_token && sbSession?.user?.id) {
+      const timer = setTimeout(async () => {
+        try {
+          setSyncStatus('syncing');
+          const cleanUrl = sbConfig.url.replace(/\/+$/, '');
+          const res = await fetch(`${cleanUrl}/rest/v1/fittrack_user_data`, {
+            method: 'POST',
+            headers: {
+              apikey: sbConfig.anonKey,
+              Authorization: `Bearer ${sbSession.access_token}`,
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates',
+            },
+            body: JSON.stringify({
+              user_id: sbSession.user.id,
+              payload: data,
+              updated_at: new Date().toISOString(),
+            }),
+          });
+          setSyncStatus(res.ok ? 'synced' : 'error');
+        } catch {
+          setSyncStatus('error');
+        }
+      }, 600);
+      return () => clearTimeout(timer);
+    } else {
+      setSyncStatus('local');
+    }
+  }, [data, storageKey, sbConfig, sbSession]);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  // Rest Timer
+  const [restDuration, setRestDuration] = useState(90);
+  const [restLeft, setRestLeft] = useState(90);
+  const [restRunning, setRestRunning] = useState(false);
+
+  useEffect(() => {
+    if (!restRunning) return;
+    const id = setInterval(() => {
+      setRestLeft((prev) => {
+        if (prev <= 1) {
+          setRestRunning(false);
+          playBeep();
+          showToast('Время отдыха вышло! Пора к следующему подходу.', 'info');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [restRunning]);
+
+  const startRestTimer = (seconds) => {
+    const s = seconds || restDuration;
+    setRestDuration(s);
+    setRestLeft(s);
+    setRestRunning(true);
+  };
+
+  const sortedWorkouts = useMemo(
+    () => [...data.workouts].sort((a, b) => b.date.localeCompare(a.date)),
+    [data.workouts]
+  );
+
+  const sortedBodyLogs = useMemo(
+    () => [...data.bodyLogs].sort((a, b) => a.date.localeCompare(b.date)),
+    [data.bodyLogs]
+  );
+
+  const personalRecords = useMemo(() => {
+    const map = {};
+    const chronological = [...data.workouts].sort((a, b) => a.date.localeCompare(b.date));
+    chronological.forEach((w) => {
+      (w.exercises || []).forEach((ex) => {
+        const key = ex.exerciseId || ex.name;
+        if (!map[key]) {
+          map[key] = {
+            exerciseId: ex.exerciseId,
+            name: ex.name,
+            muscleGroup: ex.muscleGroup,
+            maxWeight: 0,
+            maxReps: 0,
+            best1RM: 0,
+            bestSetVolume: 0,
+            prDate: w.date,
+            history: [],
+          };
+        }
+        let sessionMaxW = 0;
+        let sessionMaxR = 0;
+        let sessionVol = 0;
+        let session1RM = 0;
+        (ex.sets || []).forEach((s) => {
+          const wt = Number(s.weight) || 0;
+          const rp = Number(s.reps) || 0;
+          const rm = calcEst1RM(wt, rp);
+          if (wt > sessionMaxW) sessionMaxW = wt;
+          if (rp > sessionMaxR) sessionMaxR = rp;
+          if (rm > session1RM) session1RM = rm;
+          sessionVol += wt * rp;
+
+          if (wt > map[key].maxWeight || (wt === map[key].maxWeight && rp > map[key].maxReps)) {
+            map[key].maxWeight = wt;
+            map[key].prDate = w.date;
+          }
+          if (rp > map[key].maxReps) map[key].maxReps = rp;
+          if (rm > map[key].best1RM) map[key].best1RM = rm;
+          if (wt * rp > map[key].bestSetVolume) map[key].bestSetVolume = wt * rp;
+        });
+
+        map[key].history.push({
+          date: w.date,
+          workoutTitle: w.title,
+          maxWeight: sessionMaxW,
+          maxReps: sessionMaxR,
+          est1RM: session1RM,
+          volume: sessionVol,
+          sets: ex.sets || [],
+        });
+      });
+    });
+    return map;
+  }, [data.workouts]);
+
+  const dashboardStats = useMemo(() => {
+    const now = new Date();
+    const weekAgo = new Date(now);
+    weekAgo.setDate(now.getDate() - 7);
+    const monthAgo = new Date(now);
+    monthAgo.setDate(now.getDate() - 30);
+    const prevMonthStart = new Date(now);
+    prevMonthStart.setDate(now.getDate() - 60);
+
+    const weekIso = weekAgo.toISOString().split('T')[0];
+    const monthIso = monthAgo.toISOString().split('T')[0];
+    const prevMonthIso = prevMonthStart.toISOString().split('T')[0];
+
+    const weekWorkouts = data.workouts.filter((w) => w.date >= weekIso);
+    const monthWorkouts = data.workouts.filter((w) => w.date >= monthIso);
+    const prevMonthWorkouts = data.workouts.filter((w) => w.date >= prevMonthIso && w.date < monthIso);
+
+    const totalVolume = data.workouts.reduce((acc, w) => acc + calcWorkoutVolume(w), 0);
+    const monthVolume = monthWorkouts.reduce((acc, w) => acc + calcWorkoutVolume(w), 0);
+    const prevMonthVolume = prevMonthWorkouts.reduce((acc, w) => acc + calcWorkoutVolume(w), 0);
+
+    const totalDuration = data.workouts.reduce((acc, w) => acc + (Number(w.duration) || 0), 0);
+    const totalExercisesDone = data.workouts.reduce(
+      (acc, w) => acc + (w.exercises || []).filter((e) => e.completed !== false).length,
+      0
+    );
+
+    const latestWeight = sortedBodyLogs.length > 0 ? sortedBodyLogs[sortedBodyLogs.length - 1].weight : null;
+    const prevWeight = sortedBodyLogs.length > 1 ? sortedBodyLogs[sortedBodyLogs.length - 2].weight : null;
+
+    const growths = Object.values(personalRecords)
+      .filter((pr) => pr.history.length >= 2 && pr.history[0].est1RM > 0)
+      .map((pr) => {
+        const first = pr.history[0].est1RM;
+        const last = pr.history[pr.history.length - 1].est1RM;
+        return ((last - first) / first) * 100;
+      });
+    const avgStrengthGain = growths.length > 0 ? growths.reduce((a, b) => a + b, 0) / growths.length : 0;
+
+    return {
+      weekCount: weekWorkouts.length,
+      monthCount: monthWorkouts.length,
+      totalVolume,
+      monthVolume,
+      volumeDeltaPct: prevMonthVolume > 0 ? Math.round(((monthVolume - prevMonthVolume) / prevMonthVolume) * 100) : 0,
+      totalDuration,
+      totalExercisesDone,
+      latestWeight,
+      weightDelta: latestWeight && prevWeight ? Math.round((latestWeight - prevWeight) * 10) / 10 : 0,
+      avgStrengthGain: Math.round(avgStrengthGain * 10) / 10,
+      lastWorkout: sortedWorkouts[0] || null,
+    };
+  }, [data.workouts, sortedBodyLogs, personalRecords, sortedWorkouts]);
+
+  const goalsWithProgress = useMemo(() => {
+    return data.goals.map((g) => {
+      let current = 0;
+      let pct = 0;
+      if (g.type === 'weight') {
+        const pr = personalRecords[g.exerciseId];
+        current = pr ? pr.maxWeight : 0;
+        pct = g.targetValue > 0 ? Math.min(100, Math.round((current / g.targetValue) * 100)) : 0;
+      } else if (g.type === 'reps') {
+        const pr = personalRecords[g.exerciseId];
+        current = pr ? pr.maxReps : 0;
+        pct = g.targetValue > 0 ? Math.min(100, Math.round((current / g.targetValue) * 100)) : 0;
+      } else if (g.type === 'frequency') {
+        current = dashboardStats.weekCount;
+        pct = g.targetValue > 0 ? Math.min(100, Math.round((current / g.targetValue) * 100)) : 0;
+      } else if (g.type === 'total_workouts') {
+        current = data.workouts.length;
+        pct = g.targetValue > 0 ? Math.min(100, Math.round((current / g.targetValue) * 100)) : 0;
+      } else if (g.type === 'body') {
+        const latest = sortedBodyLogs[sortedBodyLogs.length - 1];
+        const field = g.bodyField || 'weight';
+        current = latest ? Number(latest[field]) || 0 : 0;
+        const start = Number(g.startValue) || (sortedBodyLogs[0] ? Number(sortedBodyLogs[0][field]) : current);
+        if (start === g.targetValue) {
+          pct = 100;
+        } else if (g.targetValue < start) {
+          pct = Math.max(0, Math.min(100, Math.round(((start - current) / (start - g.targetValue)) * 100)));
+        } else {
+          pct = Math.max(0, Math.min(100, Math.round(((current - start) / (g.targetValue - start)) * 100)));
+        }
+      }
+      return { ...g, current, pct, achieved: pct >= 100 };
+    });
+  }, [data.goals, data.workouts.length, personalRecords, dashboardStats.weekCount, sortedBodyLogs]);
+
+  const overallGoalsPct = useMemo(() => {
+    if (goalsWithProgress.length === 0) return 0;
+    return Math.round(goalsWithProgress.reduce((a, g) => a + g.pct, 0) / goalsWithProgress.length);
+  }, [goalsWithProgress]);
+
+  const achievements = useMemo(() => {
+    const totalVol = dashboardStats.totalVolume;
+    const totalWorkouts = data.workouts.length;
+    const completedGoals = goalsWithProgress.filter((g) => g.achieved).length;
+    const prCount = Object.keys(personalRecords).length;
+    const bodyCount = data.bodyLogs.length;
+
+    return [
+      { id: 'ach-1', title: 'Первый шаг', desc: 'Запишите первую тренировку в дневник', unlocked: totalWorkouts >= 1, progress: Math.min(1, totalWorkouts), target: 1, icon: Flame },
+      { id: 'ach-2', title: 'Стальная привычка', desc: 'Проведите 5 или более тренировок', unlocked: totalWorkouts >= 5, progress: Math.min(5, totalWorkouts), target: 5, icon: CalendarIcon },
+      { id: 'ach-3', title: 'Мастер объёма', desc: 'Суммарный тоннаж свыше 10 000 кг', unlocked: totalVol >= 10000, progress: Math.min(10000, totalVol), target: 10000, icon: Dumbbell },
+      { id: 'ach-4', title: 'Коллекционер рекордов', desc: 'Зафиксируйте PR минимум в 5 упражнениях', unlocked: prCount >= 5, progress: Math.min(5, prCount), target: 5, icon: Trophy },
+      { id: 'ach-5', title: 'Контроль формы', desc: 'Сделайте 5 замеров тела в Body Progress', unlocked: bodyCount >= 5, progress: Math.min(5, bodyCount), target: 5, icon: Scale },
+      { id: 'ach-6', title: 'Целеустремлённый', desc: 'Выполните хотя бы 1 личную цель на 100%', unlocked: completedGoals >= 1, progress: Math.min(1, completedGoals), target: 1, icon: Award },
+    ];
+  }, [dashboardStats.totalVolume, data.workouts.length, data.bodyLogs.length, goalsWithProgress, personalRecords]);
+
+  const handleExportCSV = () => {
+    const rows = [
+      ['Дата', 'Тренировка', 'Группы мышц', 'Длительность (мин)', 'Упражнение', 'Группа мышц', 'Подход', 'Вес (кг)', 'Повторения', 'Объём (кг)'],
+    ];
+    sortedWorkouts.forEach((w) => {
+      (w.exercises || []).forEach((ex) => {
+        (ex.sets || []).forEach((s, idx) => {
+          const wt = Number(s.weight) || 0;
+          const rp = Number(s.reps) || 0;
+          rows.push([
+            w.date,
+            `"${(w.title || '').replace(/"/g, '""')}"`,
+            `"${(w.muscleGroups || []).join(', ')}"`,
+            w.duration || 0,
+            `"${(ex.name || '').replace(/"/g, '""')}"`,
+            ex.muscleGroup || '',
+            idx + 1,
+            wt,
+            rp,
+            wt * rp,
+          ]);
+        });
+      });
+    });
+
+    const csvContent = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fittrack_history_${toISODate(0)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('История тренировок экспортирована в CSV!');
+  };
+
+  const handleSaveSupabaseConfig = (e) => {
+    e.preventDefault();
+    try {
+      localStorage.setItem('fittrack_sb_config', JSON.stringify(sbConfig));
+    } catch {
+      // ignore
+    }
+    showToast('Настройки Supabase сохранены.');
+  };
+
+  const handleSupabaseAuth = async (e) => {
+    e.preventDefault();
+    if (!sbConfig.url || !sbConfig.anonKey) {
+      showToast('Сначала укажите Project URL и Anon Key Supabase.', 'error');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const cleanUrl = sbConfig.url.replace(/\/+$/, '');
+      const endpoint =
+        authMode === 'signup'
+          ? `${cleanUrl}/auth/v1/signup`
+          : `${cleanUrl}/auth/v1/token?grant_type=password`;
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          apikey: sbConfig.anonKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: authEmail, password: authPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error_description || json.msg || 'Ошибка авторизации Supabase', 'error');
+        setAuthLoading(false);
+        return;
+      }
+
+      if (json.access_token && json.user) {
+        const sessionObj = { access_token: json.access_token, user: json.user };
+        setSbSession(sessionObj);
+        try {
+          localStorage.setItem('fittrack_sb_session', JSON.stringify(sessionObj));
+        } catch {
+          // ignore
+        }
+        const dataRes = await fetch(
+          `${cleanUrl}/rest/v1/fittrack_user_data?user_id=eq.${json.user.id}&select=payload`,
+          {
+            headers: {
+              apikey: sbConfig.anonKey,
+              Authorization: `Bearer ${json.access_token}`,
+            },
+          }
+        );
+        if (dataRes.ok) {
+          const rows = await dataRes.json();
+          if (rows?.[0]?.payload) {
+            setData(rows[0].payload);
+          }
+        }
+        showToast(`Добро пожаловать, ${json.user.email}!`);
+        setSupabaseModalOpen(false);
+      } else {
+        showToast('Проверьте почту для подтверждения регистрации!', 'info');
+      }
+    } catch {
+      showToast('Не удалось подключиться к Supabase. Проверьте URL и ключ.', 'error');
+    }
+    setAuthLoading(false);
+  };
+
+  const handleLogout = () => {
+    setSbSession(null);
+    try {
+      localStorage.removeItem('fittrack_sb_session');
+    } catch {
+      // ignore
+    }
+    showToast('Вы вышли из аккаунта. Включён локальный профиль.');
+  };
+
+  const navItems = [
+    { id: 'dashboard', label: 'Главная', icon: Activity },
+    { id: 'diary', label: 'Дневник', icon: Dumbbell },
+    { id: 'analytics', label: 'Аналитика', icon: TrendingUp },
+    { id: 'body', label: 'Body Progress', icon: User },
+    { id: 'library', label: 'Упражнения', icon: BookOpen },
+    { id: 'goals', label: 'Цели', icon: Target },
+    { id: 'calendar', label: 'Календарь', icon: CalendarIcon },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans antialiased selection:bg-lime-400/30 selection:text-lime-200 flex flex-col lg:flex-row">
+      {toast && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md transition-all duration-300 ${
+            toast.type === 'error'
+              ? 'bg-red-950/90 border-red-500/40 text-red-200'
+              : toast.type === 'info'
+              ? 'bg-zinc-900/95 border-lime-400/40 text-lime-200'
+              : 'bg-zinc-900/95 border-lime-400/50 text-zinc-100'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-lime-400 shrink-0" />
+          )}
+          <span className="text-sm font-medium">{toast.message}</span>
+        </div>
+      )}
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#0d0d10] border-r border-zinc-800/80 z-30">
+        <div className="flex items-center gap-3 px-6 h-16 border-b border-zinc-800/80">
+          <div className="w-9 h-9 rounded-xl bg-lime-400 flex items-center justify-center text-zinc-950 shadow-lg shadow-lime-400/20">
+            <Zap className="w-5 h-5 fill-current" />
+          </div>
+          <div>
+            <div className="font-bold tracking-tight text-base text-white leading-none">FITTRACK</div>
+            <div className="text-[11px] text-lime-400 font-medium tracking-wider uppercase mt-0.5">
+              Personal Progress
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  active
+                    ? 'bg-lime-400 text-zinc-950 shadow-md shadow-lime-400/15'
+                    : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Rest Timer Mini Widget */}
+        <div className="px-4 py-3 mx-3 mb-3 rounded-2xl bg-zinc-900/90 border border-zinc-800">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-lime-400" /> Таймер отдыха
+            </span>
+            <span className={`text-sm font-mono font-bold ${restRunning ? 'text-lime-400' : 'text-zinc-200'}`}>
+              {formatTimer(restLeft)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => (restRunning ? setRestRunning(false) : setRestRunning(true))}
+              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-lime-400/15 hover:bg-lime-400/25 text-lime-300 text-xs font-medium transition"
+            >
+              {restRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {restRunning ? 'Пауза' : 'Старт'}
+            </button>
+            <button
+              onClick={() => {
+                setRestRunning(false);
+                setRestLeft(restDuration);
+              }}
+              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+              title="Сброс"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex gap-1 mt-2">
+            {[60, 90, 120, 180].map((s) => (
+              <button
+                key={s}
+                onClick={() => startRestTimer(s)}
+                className={`flex-1 py-1 rounded text-[10px] font-medium transition ${
+                  restDuration === s
+                    ? 'bg-lime-400 text-zinc-950'
+                    : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {s}с
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Account & Export Footer */}
+        <div className="p-3 border-t border-zinc-800/80 space-y-2">
+          <button
+            onClick={handleExportCSV}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition"
+          >
+            <Download className="w-3.5 h-3.5 text-lime-400" /> Экспорт в CSV
+          </button>
+          <button
+            onClick={() => setSupabaseModalOpen(true)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-800/80 text-xs transition"
+          >
+            <span className="flex items-center gap-2 text-zinc-300 truncate">
+              <Database className="w-3.5 h-3.5 text-lime-400 shrink-0" />
+              <span className="truncate">{sbSession?.user?.email || 'Локальный режим'}</span>
+            </span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                syncStatus === 'synced'
+                  ? 'bg-lime-400'
+                  : syncStatus === 'syncing'
+                  ? 'bg-amber-400 animate-pulse'
+                  : syncStatus === 'error'
+                  ? 'bg-red-500'
+                  : 'bg-zinc-500'
+              }`}
+            />
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#0d0d10]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-lime-400 flex items-center justify-center text-zinc-950">
+            <Zap className="w-4 h-4 fill-current" />
+          </div>
+          <span className="font-bold text-white tracking-tight">FITTRACK</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => (restRunning ? setRestRunning(false) : startRestTimer(restDuration))}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-mono text-lime-400"
+          >
+            <Clock className="w-3.5 h-3.5" />
+            {formatTimer(restLeft)}
+          </button>
+          <button
+            onClick={() => setSupabaseModalOpen(true)}
+            className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300"
+            title="Аккаунт / Supabase"
+          >
+            <Database className="w-4 h-4 text-lime-400" />
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300"
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Dropdown Menu */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-x-0 top-14 z-40 bg-[#0d0d10] border-b border-zinc-800 p-3 space-y-1 shadow-2xl">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium ${
+                  active ? 'bg-lime-400 text-zinc-950' : 'text-zinc-300 hover:bg-zinc-800'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {item.label}
+              </button>
+            );
+          })}
+          <button
+            onClick={() => {
+              handleExportCSV();
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-lime-400 hover:bg-zinc-800"
+          >
+            <Download className="w-4 h-4" /> Экспорт в CSV
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
+        <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              stats={dashboardStats}
+              workouts={sortedWorkouts}
+              overallGoalsPct={overallGoalsPct}
+              goals={goalsWithProgress}
+              onNavigate={setActiveTab}
+            />
+          )}
+          {activeTab === 'diary' && (
+            <DiaryView
+              workouts={sortedWorkouts}
+              exercisesLibrary={data.exercises}
+              personalRecords={personalRecords}
+              onSaveWorkout={(workout, isEdit) => {
+                setData((prev) => ({
+                  ...prev,
+                  workouts: isEdit
+                    ? prev.workouts.map((w) => (w.id === workout.id ? workout : w))
+                    : [workout, ...prev.workouts],
+                }));
+                showToast(isEdit ? 'Тренировка обновлена!' : 'Тренировка сохранена!');
+              }}
+              onDeleteWorkout={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  workouts: prev.workouts.filter((w) => w.id !== id),
+                }));
+                showToast('Тренировка удалена.');
+              }}
+              onStartTimer={startRestTimer}
+            />
+          )}
+          {activeTab === 'analytics' && (
+            <AnalyticsView
+              workouts={sortedWorkouts}
+              personalRecords={personalRecords}
+            />
+          )}
+          {activeTab === 'body' && (
+            <BodyProgressView
+              bodyLogs={sortedBodyLogs}
+              photos={data.photos}
+              onAddBodyLog={(log) => {
+                setData((prev) => ({
+                  ...prev,
+                  bodyLogs: [...prev.bodyLogs, log],
+                }));
+                showToast('Замеры тела сохранены!');
+              }}
+              onDeleteBodyLog={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  bodyLogs: prev.bodyLogs.filter((b) => b.id !== id),
+                }));
+                showToast('Запись замера удалена.');
+              }}
+              onAddPhoto={(photo) => {
+                setData((prev) => ({
+                  ...prev,
+                  photos: [photo, ...prev.photos],
+                }));
+                showToast('Фото прогресса добавлено!');
+              }}
+              onDeletePhoto={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  photos: prev.photos.filter((p) => p.id !== id),
+                }));
+                showToast('Фото удалено.');
+              }}
+            />
+          )}
+          {activeTab === 'library' && (
+            <ExerciseLibraryView
+              exercises={data.exercises}
+              personalRecords={personalRecords}
+              onAddExercise={(ex) => {
+                setData((prev) => ({
+                  ...prev,
+                  exercises: [ex, ...prev.exercises],
+                }));
+                showToast('Упражнение добавлено в библиотеку!');
+              }}
+            />
+          )}
+          {activeTab === 'goals' && (
+            <GoalsAchievementsView
+              goals={goalsWithProgress}
+              achievements={achievements}
+              exercisesLibrary={data.exercises}
+              onAddGoal={(goal) => {
+                setData((prev) => ({
+                  ...prev,
+                  goals: [...prev.goals, goal],
+                }));
+                showToast('Новая цель добавлена!');
+              }}
+              onDeleteGoal={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  goals: prev.goals.filter((g) => g.id !== id),
+                }));
+                showToast('Цель удалена.');
+              }}
+            />
+          )}
+          {activeTab === 'calendar' && (
+            <CalendarView
+              workouts={sortedWorkouts}
+              plannedWorkouts={data.plannedWorkouts}
+              onAddPlanned={(plan) => {
+                setData((prev) => ({
+                  ...prev,
+                  plannedWorkouts: [...prev.plannedWorkouts, plan],
+                }));
+                showToast('Тренировка запланирована!');
+              }}
+              onDeletePlanned={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  plannedWorkouts: prev.plannedWorkouts.filter((p) => p.id !== id),
+                }));
+                showToast('План удалён.');
+              }}
+              onToggleMissed={(id) => {
+                setData((prev) => ({
+                  ...prev,
+                  plannedWorkouts: prev.plannedWorkouts.map((p) =>
+                    p.id === id ? { ...p, status: p.status === 'missed' ? 'planned' : 'missed' } : p
+                  ),
+                }));
+              }}
+              onCompletePlanned={(plan) => {
+                const newWorkout = {
+                  id: `w-${Date.now()}`,
+                  date: plan.date,
+                  title: plan.title.replace(' (План)', ''),
+                  duration: 60,
+                  muscleGroups: plan.muscleGroups || ['Грудь'],
+                  notes: 'Выполнено по календарю.',
+                  exercises: [],
+                };
+                setData((prev) => ({
+                  ...prev,
+                  workouts: [newWorkout, ...prev.workouts],
+                  plannedWorkouts: prev.plannedWorkouts.filter((p) => p.id !== plan.id),
+                }));
+                showToast('Тренировка отмечена как выполненная!');
+              }}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0d0d10]/95 backdrop-blur-md border-t border-zinc-800/80 flex justify-around py-1.5 px-1">
+        {navItems.slice(0, 5).map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium transition ${
+                active ? 'text-lime-400' : 'text-zinc-500'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Supabase Auth & Sync Modal */}
+      {supabaseModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-[#121216] border border-zinc-800 rounded-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <Database className="w-5 h-5 text-lime-400" />
+                <h3 className="text-lg font-bold text-white">Supabase Аккаунт и База Данных</h3>
+              </div>
+              <button
+                onClick={() => setSupabaseModalOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {sbSession?.user ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-lime-400/10 border border-lime-400/30">
+                  <div className="text-xs text-lime-300 font-medium uppercase tracking-wider">Авторизован</div>
+                  <div className="text-base font-semibold text-white mt-1">{sbSession.user.email}</div>
+                  <div className="text-xs text-zinc-400 mt-1">
+                    Статус синхронизации:{' '}
+                    <span className="text-lime-400 font-medium">
+                      {syncStatus === 'synced' ? 'Синхронизировано' : syncStatus === 'syncing' ? 'Сохранение...' : 'Локальный кэш'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-medium text-sm transition"
+                >
+                  <LogOut className="w-4 h-4" /> Выйти из аккаунта
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 leading-relaxed">
+                  Сейчас все ваши данные автоматически сохраняются локально в браузере. Чтобы включить облачную синхронизацию и личный кабинет через <strong className="text-zinc-200">Supabase</strong>, укажите ключи проекта ниже.
+                </div>
+
+                <form onSubmit={handleSaveSupabaseConfig} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">Supabase Project URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://xxxxx.supabase.co"
+                      value={sbConfig.url}
+                      onChange={(e) => setSbConfig((c) => ({ ...c, url: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">Supabase Anon Key</label>
+                    <input
+                      type="password"
+                      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      value={sbConfig.anonKey}
+                      onChange={(e) => setSbConfig((c) => ({ ...c, anonKey: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 transition"
+                  >
+                    Сохранить ключи проекта
+                  </button>
+                </form>
+
+                <div className="border-t border-zinc-800 pt-4">
+                  <div className="flex gap-2 mb-3">
+                    <button
+                      onClick={() => setAuthMode('login')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                        authMode === 'login' ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-900 text-zinc-400'
+                      }`}
+                    >
+                      Вход
+                    </button>
+                    <button
+                      onClick={() => setAuthMode('signup')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                        authMode === 'signup' ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-900 text-zinc-400'
+                      }`}
+                    >
+                      Регистрация
+                    </button>
+                  </div>
+                  <form onSubmit={handleSupabaseAuth} className="space-y-3">
+                    <input
+                      type="email"
+                      required
+                      placeholder="Email"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="Пароль (минимум 6 символов)"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm transition disabled:opacity-50"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      {authLoading ? 'Подключение...' : authMode === 'login' ? 'Войти в FITTRACK' : 'Создать аккаунт'}
+                    </button>
+                  </form>
+                </div>
+
+                <details className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-3">
+                  <summary className="text-xs font-medium text-zinc-300 cursor-pointer">
+                    SQL-схема таблицы для Supabase (RLS)
+                  </summary>
+                  <pre className="mt-2 text-[11px] text-lime-300/90 overflow-x-auto p-2 bg-black/50 rounded-lg">
+                    {SUPABASE_SQL_SCHEMA}
+                  </pre>
+                </details>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 1. DASHBOARD VIEW
+// ============================================================================
+
+function DashboardView({ stats, workouts, overallGoalsPct, goals, onNavigate }) {
+  const [range, setRange] = useState('3m');
+
+  const chartData = useMemo(() => {
+    const daysMap = { '1w': 7, '1m': 30, '3m': 90, '6m': 180, '1y': 365 };
+    const cutoff = toISODate(daysMap[range]);
+    return [...workouts]
+      .filter((w) => w.date >= cutoff)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((w) => {
+        const vol = calcWorkoutVolume(w);
+        const max1RM = (w.exercises || []).reduce((mx, ex) => {
+          const exMax = (ex.sets || []).reduce((m, s) => Math.max(m, calcEst1RM(s.weight, s.reps)), 0);
+          return Math.max(mx, exMax);
+        }, 0);
+        return {
+          date: formatDateRu(w.date).slice(0, 5),
+          fullDate: formatDateRu(w.date),
+          volume: vol,
+          duration: w.duration || 0,
+          strengthIndex: max1RM,
+        };
+      });
+  }, [workouts, range]);
+
+  const kpis = [
+    {
+      label: 'Тренировки (нед / мес)',
+      value: `${stats.weekCount} / ${stats.monthCount}`,
+      sub: 'За 7 и 30 дней',
+      icon: CalendarIcon,
+    },
+    {
+      label: 'Общий объём',
+      value: `${stats.totalVolume.toLocaleString('ru-RU')} кг`,
+      sub: stats.volumeDeltaPct !== 0 ? `${stats.volumeDeltaPct > 0 ? '+' : ''}${stats.volumeDeltaPct}% за месяц` : 'За всё время',
+      icon: Dumbbell,
+    },
+    {
+      label: 'Время в зале',
+      value: `${Math.floor(stats.totalDuration / 60)}ч ${stats.totalDuration % 60}м`,
+      sub: `${stats.totalExercisesDone} упражнений выполнено`,
+      icon: Clock,
+    },
+    {
+      label: 'Текущий вес тела',
+      value: stats.latestWeight ? `${stats.latestWeight} кг` : '—',
+      sub: stats.weightDelta ? `${stats.weightDelta > 0 ? '+' : ''}${stats.weightDelta} кг к прошлому` : 'Из Body Progress',
+      icon: Scale,
+    },
+    {
+      label: 'Динамика силы',
+      value: `${stats.avgStrengthGain > 0 ? '+' : ''}${stats.avgStrengthGain}%`,
+      sub: 'Средний рост 1RM',
+      icon: TrendingUp,
+    },
+    {
+      label: 'Выполнение целей',
+      value: `${overallGoalsPct}%`,
+      sub: `${goals.filter((g) => g.achieved).length} из ${goals.length} достигнуто`,
+      icon: Target,
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Главная панель</h1>
+          <p className="text-sm text-zinc-400 mt-1">Обзор вашей тренировочной активности, силы и целей</p>
+        </div>
+        <button
+          onClick={() => onNavigate('diary')}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm transition shadow-lg shadow-lime-400/15"
+        >
+          <Plus className="w-4 h-4" /> Новая тренировка
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {kpis.map((k, idx) => {
+          const Icon = k.icon;
+          return (
+            <div
+              key={idx}
+              className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 hover:border-lime-400/30 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-400 uppercase tracking-wider">{k.label}</span>
+                <div className="w-9 h-9 rounded-xl bg-lime-400/10 border border-lime-400/20 flex items-center justify-center text-lime-400 group-hover:bg-lime-400 group-hover:text-zinc-950 transition">
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-2xl font-bold text-white mt-3">{k.value}</div>
+              <div className="text-xs text-zinc-500 mt-1">{k.sub}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="xl:col-span-2 p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-base font-semibold text-white">График тренировочного объёма и силы</h2>
+              <p className="text-xs text-zinc-400">Динамика суммарного тоннажа (кг) по тренировкам</p>
+            </div>
+            <div className="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+              {[
+                { id: '1w', label: 'Неделя' },
+                { id: '1m', label: 'Месяц' },
+                { id: '3m', label: '3 мес' },
+                { id: '6m', label: '6 мес' },
+                { id: '1y', label: 'Год' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setRange(t.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                    range === t.id ? 'bg-lime-400 text-zinc-950' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-72 w-full">
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id="limeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#a3e635" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#a3e635" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                  <XAxis dataKey="date" stroke="#71717a" fontSize={12} />
+                  <YAxis stroke="#71717a" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#3f3f46', borderRadius: '12px', color: '#fff' }}
+                    formatter={(val, name) => [
+                      name === 'volume' ? `${val.toLocaleString('ru-RU')} кг` : `${val} кг`,
+                      name === 'volume' ? 'Объём' : 'Макс. 1RM',
+                    ]}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ''}
+                  />
+                  <Area type="monotone" dataKey="volume" stroke="#a3e635" strokeWidth={2.5} fill="url(#limeGrad)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-zinc-500">
+                Нет тренировок за выбранный период
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-semibold text-white">Последняя тренировка</h2>
+              <button onClick={() => onNavigate('diary')} className="text-xs text-lime-400 hover:underline">
+                Все записи
+              </button>
+            </div>
+            {stats.lastWorkout ? (
+              <div className="space-y-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="font-semibold text-white">{stats.lastWorkout.title}</div>
+                    <div className="text-xs text-zinc-400 mt-0.5">{formatDateRu(stats.lastWorkout.date)}</div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-lime-400/15 text-lime-300 text-xs font-semibold">
+                    {calcWorkoutVolume(stats.lastWorkout).toLocaleString('ru-RU')} кг
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(stats.lastWorkout.muscleGroups || []).map((mg) => (
+                    <span key={mg} className="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 text-[11px]">
+                      {mg}
+                    </span>
+                  ))}
+                </div>
+                <div className="space-y-1.5 pt-2 border-t border-zinc-800/80">
+                  {(stats.lastWorkout.exercises || []).slice(0, 3).map((ex) => (
+                    <div key={ex.id} className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-300 truncate">{ex.name}</span>
+                      <span className="text-zinc-500 font-mono">{ex.sets?.length || 0} подх.</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-sm text-zinc-500">Пока нет записанных тренировок.</div>
+            )}
+          </div>
+
+          <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-semibold text-white">Прогресс целей</h2>
+              <span className="text-sm font-bold text-lime-400">{overallGoalsPct}%</span>
+            </div>
+            <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden mb-4">
+              <div
+                className="h-full bg-lime-400 rounded-full transition-all duration-500"
+                style={{ width: `${overallGoalsPct}%` }}
+              />
+            </div>
+            <div className="space-y-2.5">
+              {goals.slice(0, 3).map((g) => (
+                <div key={g.id} className="text-xs">
+                  <div className="flex justify-between text-zinc-300 mb-1">
+                    <span className="truncate pr-2">{g.title}</span>
+                    <span className="text-lime-400 font-medium shrink-0">{g.pct}%</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-lime-400/80 rounded-full" style={{ width: `${g.pct}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 2. WORKOUT DIARY VIEW
+// ============================================================================
+
+function DiaryView({ workouts, exercisesLibrary, personalRecords, onSaveWorkout, onDeleteWorkout, onStartTimer }) {
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+  const [filterMuscle, setFilterMuscle] = useState('Все');
+
+  const [date, setDate] = useState(toISODate(0));
+  const [title, setTitle] = useState('');
+  const [duration, setDuration] = useState(60);
+  const [muscleGroups, setMuscleGroups] = useState(['Грудь']);
+  const [notes, setNotes] = useState('');
+  const [exercises, setExercises] = useState([]);
+
+  const openNewWorkout = () => {
+    setEditingId(null);
+    setDate(toISODate(0));
+    setTitle('Силовая тренировка');
+    setDuration(60);
+    setMuscleGroups(['Грудь']);
+    setNotes('');
+    setExercises([
+      {
+        id: `we-${Date.now()}`,
+        exerciseId: exercisesLibrary[0]?.id || '',
+        name: exercisesLibrary[0]?.name || 'Жим штанги лёжа',
+        muscleGroup: exercisesLibrary[0]?.muscleGroup || 'Грудь',
+        restSeconds: 90,
+        completed: false,
+        sets: [{ id: `s-${Date.now()}`, weight: 60, reps: 10, completed: false }],
+      },
+    ]);
+    setEditorOpen(true);
+  };
+
+  const openEditWorkout = (w) => {
+    setEditingId(w.id);
+    setDate(w.date);
+    setTitle(w.title);
+    setDuration(w.duration || 60);
+    setMuscleGroups(w.muscleGroups || []);
+    setNotes(w.notes || '');
+    setExercises(JSON.parse(JSON.stringify(w.exercises || [])));
+    setEditorOpen(true);
+  };
+
+  const handleCopyWorkout = (w) => {
+    setEditingId(null);
+    setDate(toISODate(0));
+    setTitle(`${w.title} (Копия)`);
+    setDuration(w.duration || 60);
+    setMuscleGroups(w.muscleGroups || []);
+    setNotes(w.notes || '');
+    const cloned = (w.exercises || []).map((ex, i) => ({
+      ...ex,
+      id: `we-${Date.now()}-${i}`,
+      completed: false,
+      sets: (ex.sets || []).map((s, j) => ({ ...s, id: `s-${Date.now()}-${i}-${j}`, completed: false })),
+    }));
+    setExercises(cloned);
+    setEditorOpen(true);
+  };
+
+  const toggleMuscleGroup = (mg) => {
+    setMuscleGroups((prev) => (prev.includes(mg) ? prev.filter((x) => x !== mg) : [...prev, mg]));
+  };
+
+  const addExerciseRow = () => {
+    const firstMatch =
+      exercisesLibrary.find((e) => muscleGroups.includes(e.muscleGroup)) || exercisesLibrary[0];
+    setExercises((prev) => [
+      ...prev,
+      {
+        id: `we-${Date.now()}`,
+        exerciseId: firstMatch?.id || '',
+        name: firstMatch?.name || 'Новое упражнение',
+        muscleGroup: firstMatch?.muscleGroup || 'Грудь',
+        restSeconds: 90,
+        completed: false,
+        sets: [{ id: `s-${Date.now()}`, weight: 20, reps: 10, completed: false }],
+      },
+    ]);
+  };
+
+  const updateExerciseSelection = (weId, exId) => {
+    const found = exercisesLibrary.find((e) => e.id === exId);
+    if (!found) return;
+    setExercises((prev) =>
+      prev.map((ex) =>
+        ex.id === weId ? { ...ex, exerciseId: found.id, name: found.name, muscleGroup: found.muscleGroup } : ex
+      )
+    );
+  };
+
+  const addSet = (weId) => {
+    setExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== weId) return ex;
+        const lastSet = ex.sets[ex.sets.length - 1] || { weight: 20, reps: 10 };
+        return {
+          ...ex,
+          sets: [...ex.sets, { id: `s-${Date.now()}-${Math.random()}`, weight: lastSet.weight, reps: lastSet.reps, completed: false }],
+        };
+      })
+    );
+  };
+
+  const updateSet = (weId, setId, field, value) => {
+    setExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== weId) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s) => (s.id === setId ? { ...s, [field]: value } : s)),
+        };
+      })
+    );
+  };
+
+  const removeSet = (weId, setId) => {
+    setExercises((prev) =>
+      prev.map((ex) => (ex.id === weId ? { ...ex, sets: ex.sets.filter((s) => s.id !== setId) } : ex))
+    );
+  };
+
+  const toggleExerciseCompleted = (weId) => {
+    setExercises((prev) =>
+      prev.map((ex) => (ex.id === weId ? { ...ex, completed: !ex.completed } : ex))
+    );
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    const payload = {
+      id: editingId || `w-${Date.now()}`,
+      date,
+      title: title.trim() || 'Тренировка',
+      duration: Number(duration) || 45,
+      muscleGroups: muscleGroups.length > 0 ? muscleGroups : ['Грудь'],
+      notes,
+      exercises,
+    };
+    onSaveWorkout(payload, Boolean(editingId));
+    setEditorOpen(false);
+  };
+
+  const filteredWorkouts = useMemo(() => {
+    if (filterMuscle === 'Все') return workouts;
+    return workouts.filter((w) => (w.muscleGroups || []).includes(filterMuscle));
+  }, [workouts, filterMuscle]);
+
+  const draftVolume = useMemo(
+    () => exercises.reduce((acc, ex) => acc + calcExerciseVolume(ex), 0),
+    [exercises]
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Дневник тренировок</h1>
+          <p className="text-sm text-zinc-400 mt-1">Записывайте подходы, веса, отдых и отслеживайте личные рекорды</p>
+        </div>
+        <button
+          onClick={openNewWorkout}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm transition"
+        >
+          <Plus className="w-4 h-4" /> Добавить тренировку
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {['Все', ...MUSCLE_GROUPS].map((mg) => (
+          <button
+            key={mg}
+            onClick={() => setFilterMuscle(mg)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
+              filterMuscle === mg
+                ? 'bg-lime-400 text-zinc-950 border-lime-400'
+                : 'bg-[#121216] text-zinc-400 border-zinc-800 hover:text-white'
+            }`}
+          >
+            {mg}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4">
+        {filteredWorkouts.map((w) => {
+          const totalVol = calcWorkoutVolume(w);
+          return (
+            <div key={w.id} className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h3 className="text-lg font-bold text-white">{w.title}</h3>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">
+                      {formatDateRu(w.date)}
+                    </span>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-lime-400/15 text-lime-300 font-semibold">
+                      Объём: {totalVol.toLocaleString('ru-RU')} кг
+                    </span>
+                    <span className="text-xs text-zinc-400 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" /> {w.duration} мин
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {(w.muscleGroups || []).map((mg) => (
+                      <span key={mg} className="text-[11px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
+                        {mg}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleCopyWorkout(w)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition"
+                    title="Копировать тренировку"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-lime-400" /> Копировать
+                  </button>
+                  <button
+                    onClick={() => openEditWorkout(w)}
+                    className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition"
+                    title="Редактировать"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setDeleteConfirmId(w.id)}
+                    className="p-2 rounded-xl bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-500/40 text-zinc-400 hover:text-red-400 transition"
+                    title="Удалить"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {w.notes && <p className="text-xs text-zinc-400 italic">{w.notes}</p>}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(w.exercises || []).map((ex) => {
+                  const pr = personalRecords[ex.exerciseId || ex.name];
+                  const exMax = Math.max(...(ex.sets || []).map((s) => Number(s.weight) || 0), 0);
+                  const isPR = pr && exMax > 0 && exMax >= pr.maxWeight && w.date === pr.prDate;
+                  return (
+                    <div key={ex.id} className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className={`w-4 h-4 ${ex.completed !== false ? 'text-lime-400' : 'text-zinc-600'}`} />
+                          <span className="text-sm font-semibold text-white">{ex.name}</span>
+                          {isPR && (
+                            <span className="px-1.5 py-0.5 rounded bg-lime-400 text-zinc-950 text-[10px] font-bold flex items-center gap-0.5">
+                              <Trophy className="w-2.5 h-2.5" /> PR
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs text-zinc-400">
+                          {calcExerciseVolume(ex).toLocaleString('ru-RU')} кг
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(ex.sets || []).map((s, idx) => (
+                          <span
+                            key={s.id}
+                            className="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-300"
+                          >
+                            #{idx + 1}: {s.weight}кг × {s.reps}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {editorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-3xl bg-[#121216] border border-zinc-800 rounded-2xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-xl font-bold text-white">
+                {editingId ? 'Редактировать тренировку' : 'Новая тренировка'}
+              </h2>
+              <button onClick={() => setEditorOpen(false)} className="p-1.5 rounded-lg text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-zinc-400 mb-1">Название тренировки</label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Дата</label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Длительность (мин)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-zinc-400 mb-1">Заметки</label>
+                  <input
+                    type="text"
+                    placeholder="Самочувствие, техника, акценты..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Группы мышц</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {MUSCLE_GROUPS.map((mg) => {
+                    const selected = muscleGroups.includes(mg);
+                    return (
+                      <button
+                        type="button"
+                        key={mg}
+                        onClick={() => toggleMuscleGroup(mg)}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium border transition ${
+                          selected
+                            ? 'bg-lime-400 text-zinc-950 border-lime-400'
+                            : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                        }`}
+                      >
+                        {mg}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-white">
+                    Упражнения (Объём: <span className="text-lime-400">{draftVolume.toLocaleString('ru-RU')} кг</span>)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={addExerciseRow}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-lime-300"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Добавить упражнение
+                  </button>
+                </div>
+
+                {exercises.map((ex) => {
+                  const pr = personalRecords[ex.exerciseId];
+                  return (
+                    <div key={ex.id} className="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleExerciseCompleted(ex.id)}
+                            className={`p-1 rounded-lg border ${
+                              ex.completed
+                                ? 'bg-lime-400 text-zinc-950 border-lime-400'
+                                : 'bg-zinc-950 text-zinc-500 border-zinc-700'
+                            }`}
+                            title="Отметить выполненным"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <select
+                            value={ex.exerciseId}
+                            onChange={(e) => updateExerciseSelection(ex.id, e.target.value)}
+                            className="flex-1 px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+                          >
+                            {exercisesLibrary.map((lib) => (
+                              <option key={lib.id} value={lib.id}>
+                                {lib.name} ({lib.muscleGroup})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] text-zinc-400">Отдых (с):</label>
+                          <input
+                            type="number"
+                            min="10"
+                            step="15"
+                            value={ex.restSeconds}
+                            onChange={(e) =>
+                              setExercises((prev) =>
+                                prev.map((item) =>
+                                  item.id === ex.id ? { ...item, restSeconds: Number(e.target.value) } : item
+                                )
+                              )
+                            }
+                            className="w-16 px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onStartTimer(ex.restSeconds || 90)}
+                            className="px-2 py-1 rounded-lg bg-lime-400/15 text-lime-300 text-xs hover:bg-lime-400/25"
+                            title="Запустить таймер отдыха"
+                          >
+                            <Clock className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExercises((prev) => prev.filter((item) => item.id !== ex.id))}
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {pr && (
+                        <div className="text-[11px] text-zinc-400">
+                          Текущий рекорд: <span className="text-lime-400 font-semibold">{pr.maxWeight} кг</span> • Макс. повторений: <span className="text-white">{pr.maxReps}</span>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        {ex.sets.map((s, sIdx) => {
+                          const isSetPR = pr && Number(s.weight) > pr.maxWeight;
+                          return (
+                            <div key={s.id} className="flex items-center gap-2">
+                              <span className="w-7 text-xs font-mono text-zinc-500">#{sIdx + 1}</span>
+                              <div className="flex-1 flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  step="0.5"
+                                  min="0"
+                                  value={s.weight}
+                                  onChange={(e) => updateSet(ex.id, s.id, 'weight', e.target.value)}
+                                  className="w-24 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white"
+                                />
+                                <span className="text-xs text-zinc-500">кг ×</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={s.reps}
+                                  onChange={(e) => updateSet(ex.id, s.id, 'reps', e.target.value)}
+                                  className="w-20 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white"
+                                />
+                                <span className="text-xs text-zinc-500">повт.</span>
+                                <span className="text-xs font-mono text-zinc-400 ml-auto hidden sm:inline">
+                                  = {(Number(s.weight) || 0) * (Number(s.reps) || 0)} кг
+                                </span>
+                                {isSetPR && (
+                                  <span className="px-1.5 py-0.5 rounded bg-lime-400 text-zinc-950 text-[10px] font-bold">
+                                    NEW PR!
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeSet(ex.id, s.id)}
+                                className="p-1 text-zinc-600 hover:text-red-400"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => addSet(ex.id)}
+                          className="text-xs text-lime-400 hover:text-lime-300 font-medium flex items-center gap-1 pt-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Добавить подход
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setEditorOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-medium text-zinc-300"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 text-sm font-bold"
+                >
+                  Сохранить тренировку
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-sm bg-[#121216] border border-zinc-800 rounded-2xl p-6 space-y-4">
+            <h3 className="text-lg font-bold text-white">Удалить тренировку?</h3>
+            <p className="text-sm text-zinc-400">Это действие нельзя отменить. Запись будет удалена из дневника.</p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteConfirmId(null)}
+                className="px-4 py-2 rounded-xl bg-zinc-800 text-sm text-zinc-300"
+              >
+                Отмена
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteWorkout(deleteConfirmId);
+                  setDeleteConfirmId(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-sm font-semibold"
+              >
+                Удалить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 3. ANALYTICS VIEW (Exercise Progression + AI Fitness Analyst)
+// ============================================================================
+
+function AnalyticsView({ workouts, personalRecords }) {
+  const availableExKeys = Object.keys(personalRecords);
+  const [selectedExKey, setSelectedExKey] = useState(availableExKeys[0] || 'ex-1');
+  const [compareDays, setCompareDays] = useState(30);
+
+  const selectedPR = personalRecords[selectedExKey];
+
+  const progressionChartData = useMemo(() => {
+    if (!selectedPR) return [];
+    return selectedPR.history.map((h) => ({
+      date: formatDateRu(h.date).slice(0, 5),
+      fullDate: formatDateRu(h.date),
+      maxWeight: h.maxWeight,
+      maxReps: h.maxReps,
+      est1RM: h.est1RM,
+      volume: h.volume,
+    }));
+  }, [selectedPR]);
+
+  const periodComparison = useMemo(() => {
+    const recentCut = toISODate(compareDays);
+    const prevCut = toISODate(compareDays * 2);
+    const recent = workouts.filter((w) => w.date >= recentCut);
+    const prev = workouts.filter((w) => w.date >= prevCut && w.date < recentCut);
+
+    const recVol = recent.reduce((a, w) => a + calcWorkoutVolume(w), 0);
+    const prevVol = prev.reduce((a, w) => a + calcWorkoutVolume(w), 0);
+    const recAvgDur = recent.length ? Math.round(recent.reduce((a, w) => a + (w.duration || 0), 0) / recent.length) : 0;
+    const prevAvgDur = prev.length ? Math.round(prev.reduce((a, w) => a + (w.duration || 0), 0) / prev.length) : 0;
+
+    return {
+      recentCount: recent.length,
+      prevCount: prev.length,
+      recVol,
+      prevVol,
+      volDiff: prevVol > 0 ? Math.round(((recVol - prevVol) / prevVol) * 100) : 0,
+      recAvgDur,
+      prevAvgDur,
+    };
+  }, [workouts, compareDays]);
+
+  const muscleBreakdown = useMemo(() => {
+    const map = {};
+    MUSCLE_GROUPS.forEach((m) => (map[m] = 0));
+    workouts.forEach((w) => {
+      (w.exercises || []).forEach((ex) => {
+        const mg = ex.muscleGroup || 'Грудь';
+        map[mg] = (map[mg] || 0) + calcExerciseVolume(ex);
+      });
+    });
+    return MUSCLE_GROUPS.map((m) => ({ muscle: m, volume: map[m] }));
+  }, [workouts]);
+
+  const aiAnalysis = useMemo(() => {
+    const progressing = [];
+    const plateaued = [];
+
+    Object.values(personalRecords).forEach((pr) => {
+      if (pr.history.length < 2) return;
+      const first = pr.history[0];
+      const last = pr.history[pr.history.length - 1];
+      const prev = pr.history[pr.history.length - 2];
+      const delta1RM = last.est1RM - first.est1RM;
+      const recentDelta = last.est1RM - prev.est1RM;
+      const repsDelta = last.maxReps - first.maxReps;
+
+      if (delta1RM > 0 || repsDelta > 0) {
+        progressing.push({
+          name: pr.name,
+          detail: `Расчётный 1RM вырос с ${first.est1RM} до ${last.est1RM} кг (+${Math.round(delta1RM * 10) / 10} кг)${
+            repsDelta > 0 ? `, а повторения +${repsDelta}` : ''
+          }.`,
+        });
+      } else if (recentDelta <= 0) {
+        plateaued.push({
+          name: pr.name,
+          detail: `Результаты стабилизировались на уровне ${last.maxWeight} кг × ${last.maxReps} повт. Рекомендуется микропрогрессия (+1.25–2.5 кг) или смена диапазона повторений.`,
+        });
+      }
+    });
+
+    const weakMuscles = muscleBreakdown.filter((m) => m.volume === 0).map((m) => m.muscle);
+
+    return { progressing, plateaued, weakMuscles };
+  }, [personalRecords, muscleBreakdown]);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Анализ прогресса</h1>
+        <p className="text-sm text-zinc-400 mt-1">Детальная аналитика весов, повторений, рекордов и AI-разбор</p>
+      </div>
+
+      <div className="p-5 rounded-2xl bg-gradient-to-br from-[#141712] via-[#121216] to-[#121216] border border-lime-400/30">
+        <div className="flex items-center gap-2.5 mb-3">
+          <div className="w-8 h-8 rounded-xl bg-lime-400 text-zinc-950 flex items-center justify-center">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-white">AI Fitness Analyst</h2>
+            <p className="text-xs text-zinc-400">Автоматический анализ вашей истории тренировок</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+          <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800">
+            <div className="text-xs font-semibold text-lime-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <ArrowUpRight className="w-3.5 h-3.5" /> Есть уверенный прогресс
+            </div>
+            {aiAnalysis.progressing.length > 0 ? (
+              <ul className="space-y-2 text-xs text-zinc-300">
+                {aiAnalysis.progressing.map((p, i) => (
+                  <li key={i}>
+                    <strong className="text-white">{p.name}:</strong> {p.detail}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-zinc-500">Запишите минимум 2 тренировки с одним упражнением для оценки динамики.</p>
+            )}
+          </div>
+          <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800">
+            <div className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5" /> Точки роста и плато
+            </div>
+            {aiAnalysis.plateaued.length > 0 ? (
+              <ul className="space-y-2 text-xs text-zinc-300">
+                {aiAnalysis.plateaued.map((p, i) => (
+                  <li key={i}>
+                    <strong className="text-white">{p.name}:</strong> {p.detail}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-zinc-300">
+                Явного плато не обнаружено! Продолжайте плавно повышать рабочий вес или число повторений.
+              </p>
+            )}
+            {aiAnalysis.weakMuscles.length > 0 && (
+              <p className="text-xs text-zinc-400 mt-2 pt-2 border-t border-zinc-800">
+                Мало нагрузки на группы: <span className="text-amber-300">{aiAnalysis.weakMuscles.join(', ')}</span>.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-white">Exercise Progression — Прогресс по упражнению</h2>
+            <p className="text-xs text-zinc-400">Выберите упражнение, чтобы увидеть рост рабочего веса и повторений</p>
+          </div>
+          <select
+            value={selectedExKey}
+            onChange={(e) => setSelectedExKey(e.target.value)}
+            className="px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white focus:outline-none focus:border-lime-400"
+          >
+            {availableExKeys.map((key) => (
+              <option key={key} value={key}>
+                {personalRecords[key].name} ({personalRecords[key].muscleGroup})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {selectedPR ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={progressionChartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                  <XAxis dataKey="date" stroke="#71717a" fontSize={12} />
+                  <YAxis stroke="#71717a" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#18181b', borderColor: '#3f3f46', borderRadius: '12px', color: '#fff' }}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ''}
+                  />
+                  <Line type="monotone" dataKey="maxWeight" name="Макс. вес (кг)" stroke="#a3e635" strokeWidth={2.5} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="est1RM" name="Расч. 1RM (кг)" stroke="#38bdf8" strokeWidth={2} strokeDasharray="4 4" />
+                  <Line type="monotone" dataKey="maxReps" name="Макс. повторения" stroke="#f59e0b" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800">
+                <div className="text-xs text-zinc-400">Личный рекорд (Вес / 1RM)</div>
+                <div className="text-xl font-bold text-lime-400 mt-1">
+                  {selectedPR.maxWeight} кг <span className="text-sm text-zinc-400 font-normal">/ 1RM {selectedPR.best1RM} кг</span>
+                </div>
+                <div className="text-xs text-zinc-500 mt-1">Дата рекорда: {formatDateRu(selectedPR.prDate)}</div>
+              </div>
+              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                {[...selectedPR.history].reverse().map((h, i) => (
+                  <div key={i} className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/70 text-xs flex justify-between">
+                    <div>
+                      <div className="text-zinc-200 font-medium">{formatDateRu(h.date)}</div>
+                      <div className="text-zinc-500">{h.sets.map((s) => `${s.weight}×${s.reps}`).join(', ')}</div>
+                    </div>
+                    <div className="text-right font-mono text-lime-400">{h.volume} кг</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-sm text-zinc-500">Нет данных по выбранному упражнению.</div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-white">Сравнение периодов</h2>
+            <div className="flex gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+              {[7, 30, 90].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setCompareDays(d)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium ${
+                    compareDays === d ? 'bg-lime-400 text-zinc-950' : 'text-zinc-400'
+                  }`}
+                >
+                  {d} дн.
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800">
+              <div className="text-xs text-zinc-400">Тренировки</div>
+              <div className="text-xl font-bold text-white mt-1">{periodComparison.recentCount}</div>
+              <div className="text-[11px] text-zinc-500">Прошлый: {periodComparison.prevCount}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800">
+              <div className="text-xs text-zinc-400">Объём</div>
+              <div className="text-xl font-bold text-lime-400 mt-1">{periodComparison.recVol.toLocaleString('ru-RU')}</div>
+              <div className="text-[11px] text-zinc-500">
+                {periodComparison.volDiff > 0 ? `+${periodComparison.volDiff}%` : `${periodComparison.volDiff}%`} к прошлому
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800">
+              <div className="text-xs text-zinc-400">Ср. время</div>
+              <div className="text-xl font-bold text-white mt-1">{periodComparison.recAvgDur} мин</div>
+              <div className="text-[11px] text-zinc-500">Прошлый: {periodComparison.prevAvgDur} мин</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+          <h2 className="text-base font-semibold text-white mb-2">Прогресс по группам мышц (объём, кг)</h2>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={muscleBreakdown}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="muscle" stroke="#71717a" fontSize={11} />
+                <YAxis stroke="#71717a" fontSize={11} />
+                <Tooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#3f3f46', borderRadius: '12px', color: '#fff' }} />
+                <Bar dataKey="volume" name="Объём (кг)" fill="#a3e635" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+        <h2 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
+          <Trophy className="w-4 h-4 text-lime-400" /> Лучшие результаты (Personal Records)
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="text-xs text-zinc-400 uppercase border-b border-zinc-800">
+              <tr>
+                <th className="py-2.5 pr-4">Упражнение</th>
+                <th className="py-2.5 pr-4">Группа</th>
+                <th className="py-2.5 pr-4">Макс. вес</th>
+                <th className="py-2.5 pr-4">Макс. повт.</th>
+                <th className="py-2.5 pr-4">Расч. 1RM</th>
+                <th className="py-2.5">Дата PR</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/60">
+              {Object.values(personalRecords).map((pr) => (
+                <tr key={pr.exerciseId || pr.name} className="hover:bg-zinc-900/50">
+                  <td className="py-2.5 pr-4 font-medium text-white">{pr.name}</td>
+                  <td className="py-2.5 pr-4 text-zinc-400">{pr.muscleGroup}</td>
+                  <td className="py-2.5 pr-4 font-mono text-lime-400 font-semibold">{pr.maxWeight} кг</td>
+                  <td className="py-2.5 pr-4 font-mono text-zinc-200">{pr.maxReps}</td>
+                  <td className="py-2.5 pr-4 font-mono text-zinc-300">{pr.best1RM} кг</td>
+                  <td className="py-2.5 text-zinc-400">{formatDateRu(pr.prDate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 4. BODY PROGRESS VIEW
+// ============================================================================
+
+function BodyProgressView({ bodyLogs, photos, onAddBodyLog, onDeleteBodyLog, onAddPhoto, onDeletePhoto }) {
+  const [selectedMetric, setSelectedMetric] = useState('weight');
+  const [form, setForm] = useState({
+    date: toISODate(0),
+    weight: 77.5,
+    chest: 105,
+    waist: 80,
+    arms: 38.5,
+    shoulders: 122.5,
+    hips: 97,
+    legs: 61,
+  });
+
+  const [beforeId, setBeforeId] = useState('');
+  const [afterId, setAfterId] = useState('');
+  const [photoDate, setPhotoDate] = useState(toISODate(0));
+  const [photoNote, setPhotoNote] = useState('');
+
+  const activeMetricMeta = BODY_METRICS.find((m) => m.key === selectedMetric) || BODY_METRICS[0];
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onAddBodyLog({
+      id: `b-${Date.now()}`,
+      date: form.date,
+      weight: Number(form.weight),
+      chest: Number(form.chest),
+      waist: Number(form.waist),
+      arms: Number(form.arms),
+      shoulders: Number(form.shoulders),
+      hips: Number(form.hips),
+      legs: Number(form.legs),
+    });
+  };
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 600;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        onAddPhoto({
+          id: `ph-${Date.now()}`,
+          date: photoDate,
+          note: photoNote || 'Фото прогресса',
+          dataUrl: compressed,
+        });
+        setPhotoNote('');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const chartData = bodyLogs.map((b) => ({
+    date: formatDateRu(b.date).slice(0, 5),
+    fullDate: formatDateRu(b.date),
+    value: b[selectedMetric],
+  }));
+
+  const beforePhoto = photos.find((p) => p.id === beforeId) || photos[photos.length - 1];
+  const afterPhoto = photos.find((p) => p.id === afterId) || photos[0];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Body Progress — Отслеживание тела</h1>
+        <p className="text-sm text-zinc-400 mt-1">Замеры тела, графики динамики и визуальное сравнение До / После</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form onSubmit={handleSubmit} className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+          <h2 className="text-base font-semibold text-white">Новые замеры</h2>
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Дата</label>
+            <input
+              type="date"
+              required
+              value={form.date}
+              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {BODY_METRICS.map((m) => (
+              <div key={m.key}>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  {m.label} ({m.unit})
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  required
+                  value={form[m.key]}
+                  onChange={(e) => setForm((f) => ({ ...f, [m.key]: e.target.value }))}
+                  className="w-full px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+                />
+              </div>
+            ))}
+          </div>
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm transition"
+          >
+            Сохранить замеры
+          </button>
+        </form>
+
+        <div className="lg:col-span-2 p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {BODY_METRICS.map((m) => (
+              <button
+                key={m.key}
+                onClick={() => setSelectedMetric(m.key)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                  selectedMetric === m.key
+                    ? 'bg-lime-400 text-zinc-950'
+                    : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData}>
+                <defs>
+                  <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#a3e635" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#a3e635" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="date" stroke="#71717a" fontSize={12} />
+                <YAxis stroke="#71717a" fontSize={12} domain={['auto', 'auto']} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#18181b', borderColor: '#3f3f46', borderRadius: '12px', color: '#fff' }}
+                  formatter={(v) => [`${v} ${activeMetricMeta.unit}`, activeMetricMeta.label]}
+                  labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ''}
+                />
+                <Area type="monotone" dataKey="value" stroke="#a3e635" strokeWidth={2.5} fill="url(#bodyGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="overflow-x-auto max-h-44 overflow-y-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-zinc-400 border-b border-zinc-800">
+                <tr>
+                  <th className="py-2 pr-3">Дата</th>
+                  <th className="py-2 pr-3">Вес</th>
+                  <th className="py-2 pr-3">Грудь</th>
+                  <th className="py-2 pr-3">Талия</th>
+                  <th className="py-2 pr-3">Руки</th>
+                  <th className="py-2 pr-3">Плечи</th>
+                  <th className="py-2 pr-3">Бёдра</th>
+                  <th className="py-2 pr-3">Ноги</th>
+                  <th className="py-2"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/60">
+                {[...bodyLogs].reverse().map((b) => (
+                  <tr key={b.id}>
+                    <td className="py-2 pr-3 text-zinc-300">{formatDateRu(b.date)}</td>
+                    <td className="py-2 pr-3 font-mono text-lime-400">{b.weight}</td>
+                    <td className="py-2 pr-3 font-mono">{b.chest}</td>
+                    <td className="py-2 pr-3 font-mono">{b.waist}</td>
+                    <td className="py-2 pr-3 font-mono">{b.arms}</td>
+                    <td className="py-2 pr-3 font-mono">{b.shoulders}</td>
+                    <td className="py-2 pr-3 font-mono">{b.hips}</td>
+                    <td className="py-2 pr-3 font-mono">{b.legs}</td>
+                    <td className="py-2 text-right">
+                      <button onClick={() => onDeleteBodyLog(b.id)} className="text-zinc-500 hover:text-red-400">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-white flex items-center gap-2">
+              <Camera className="w-4 h-4 text-lime-400" /> Before / After — Фото прогресса
+            </h2>
+            <p className="text-xs text-zinc-400">Загружайте фото с датами и сравнивайте трансформацию</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              value={photoDate}
+              onChange={(e) => setPhotoDate(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white"
+            />
+            <input
+              type="text"
+              placeholder="Заметка (напр. 78 кг)"
+              value={photoNote}
+              onChange={(e) => setPhotoNote(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white"
+            />
+            <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-xs cursor-pointer">
+              <Upload className="w-3.5 h-3.5" /> Загрузить фото
+              <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+            </label>
+          </div>
+        </div>
+
+        {photos.length >= 2 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-zinc-400 uppercase">ДО (Before)</span>
+                <select
+                  value={beforePhoto?.id || ''}
+                  onChange={(e) => setBeforeId(e.target.value)}
+                  className="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white"
+                >
+                  {photos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatDateRu(p.date)} — {p.note}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {beforePhoto && (
+                <img src={beforePhoto.dataUrl} alt="Before" className="w-full h-64 object-cover rounded-lg" />
+              )}
+            </div>
+            <div className="p-3 rounded-xl bg-zinc-900 border border-lime-400/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-lime-400 uppercase">ПОСЛЕ (After)</span>
+                <select
+                  value={afterPhoto?.id || ''}
+                  onChange={(e) => setAfterId(e.target.value)}
+                  className="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white"
+                >
+                  {photos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {formatDateRu(p.date)} — {p.note}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {afterPhoto && (
+                <img src={afterPhoto.dataUrl} alt="After" className="w-full h-64 object-cover rounded-lg" />
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {photos.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-2">
+            {photos.map((p) => (
+              <div key={p.id} className="relative group rounded-xl overflow-hidden border border-zinc-800 bg-zinc-900">
+                <img src={p.dataUrl} alt={p.note} className="w-full h-28 object-cover" />
+                <div className="p-1.5 text-[10px]">
+                  <div className="font-semibold text-white">{formatDateRu(p.date)}</div>
+                  <div className="text-zinc-400 truncate">{p.note}</div>
+                </div>
+                <button
+                  onClick={() => onDeletePhoto(p.id)}
+                  className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/70 text-zinc-300 hover:text-red-400 opacity-0 group-hover:opacity-100 transition"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-sm text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+            Загрузите минимум 2 фотографии за разные даты, чтобы открыть сравнение «До / После».
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. EXERCISE LIBRARY VIEW
+// ============================================================================
+
+function ExerciseLibraryView({ exercises, personalRecords, onAddExercise }) {
+  const [category, setCategory] = useState('Все');
+  const [search, setSearch] = useState('');
+  const [selectedEx, setSelectedEx] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newGroup, setNewGroup] = useState('Грудь');
+  const [newDesc, setNewDesc] = useState('');
+
+  const filtered = useMemo(() => {
+    return exercises.filter((ex) => {
+      const matchCat = category === 'Все' || ex.muscleGroup === category;
+      const matchSearch = ex.name.toLowerCase().includes(search.toLowerCase());
+      return matchCat && matchSearch;
+    });
+  }, [exercises, category, search]);
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    onAddExercise({
+      id: `ex-${Date.now()}`,
+      name: newName.trim(),
+      muscleGroup: newGroup,
+      description: newDesc.trim() || 'Пользовательское упражнение.',
+    });
+    setNewName('');
+    setNewDesc('');
+    setAddOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">Библиотека упражнений</h1>
+          <p className="text-sm text-zinc-400 mt-1">Техника, целевые мышцы и ваша личная история результатов</p>
+        </div>
+        <button
+          onClick={() => setAddOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm"
+        >
+          <Plus className="w-4 h-4" /> Добавить упражнение
+        </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Поиск упражнения..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#121216] border border-zinc-800 text-sm text-white focus:outline-none focus:border-lime-400"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {['Все', ...MUSCLE_GROUPS].map((mg) => (
+            <button
+              key={mg}
+              onClick={() => setCategory(mg)}
+              className={`px-3 py-2 rounded-xl text-xs font-medium border transition ${
+                category === mg
+                  ? 'bg-lime-400 text-zinc-950 border-lime-400'
+                  : 'bg-[#121216] text-zinc-400 border-zinc-800 hover:text-white'
+              }`}
+            >
+              {mg}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filtered.map((ex) => {
+          const pr = personalRecords[ex.id];
+          return (
+            <div
+              key={ex.id}
+              onClick={() => setSelectedEx(ex)}
+              className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 hover:border-lime-400/40 cursor-pointer transition flex flex-col justify-between gap-3"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="px-2.5 py-0.5 rounded-md bg-lime-400/15 text-lime-300 text-[11px] font-semibold">
+                    {ex.muscleGroup}
+                  </span>
+                  {pr && (
+                    <span className="text-xs font-mono text-zinc-300 flex items-center gap-1">
+                      <Trophy className="w-3 h-3 text-lime-400" /> {pr.maxWeight} кг
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-base font-bold text-white">{ex.name}</h3>
+                <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2">{ex.description}</p>
+              </div>
+              <div className="text-xs text-lime-400 font-medium pt-2 border-t border-zinc-800/70">
+                {pr ? `История: ${pr.history.length} трен. • Открыть` : 'Нет записей • Подробнее'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {selectedEx && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-[#121216] border border-zinc-800 rounded-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-md bg-lime-400/15 text-lime-300 text-xs font-semibold">
+                  {selectedEx.muscleGroup}
+                </span>
+                <h3 className="text-xl font-bold text-white mt-2">{selectedEx.name}</h3>
+              </div>
+              <button onClick={() => setSelectedEx(null)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-zinc-300 leading-relaxed">{selectedEx.description}</p>
+            <div className="pt-3 border-t border-zinc-800">
+              <h4 className="text-sm font-semibold text-white mb-2">История ваших результатов</h4>
+              {personalRecords[selectedEx.id]?.history?.length ? (
+                <div className="space-y-2">
+                  {[...personalRecords[selectedEx.id].history].reverse().map((h, i) => (
+                    <div key={i} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs flex justify-between items-center">
+                      <div>
+                        <div className="font-semibold text-white">{formatDateRu(h.date)}</div>
+                        <div className="text-zinc-400 mt-0.5">
+                          {h.sets.map((s) => `${s.weight} кг × ${s.reps}`).join(' | ')}
+                        </div>
+                      </div>
+                      <div className="text-lime-400 font-mono font-semibold">1RM: {h.est1RM} кг</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-zinc-500">Вы ещё не выполняли это упражнение в дневнике.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#121216] border border-zinc-800 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">Новое упражнение</h3>
+              <button onClick={() => setAddOpen(false)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAdd} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="Название упражнения"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+              />
+              <select
+                value={newGroup}
+                onChange={(e) => setNewGroup(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+              >
+                {MUSCLE_GROUPS.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <textarea
+                rows={3}
+                placeholder="Краткое описание техники..."
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+              />
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-lime-400 text-zinc-950 font-semibold text-sm">
+                Добавить
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 6. GOALS & ACHIEVEMENTS VIEW
+// ============================================================================
+
+function GoalsAchievementsView({ goals, achievements, exercisesLibrary, onAddGoal, onDeleteGoal }) {
+  const [type, setType] = useState('weight');
+  const [title, setTitle] = useState('');
+  const [exerciseId, setExerciseId] = useState(exercisesLibrary[0]?.id || 'ex-1');
+  const [bodyField, setBodyField] = useState('weight');
+  const [targetValue, setTargetValue] = useState(100);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const unitMap = {
+      weight: 'кг',
+      reps: 'повт.',
+      frequency: 'трен/нед',
+      total_workouts: 'трен.',
+      body: bodyField === 'weight' ? 'кг' : 'см',
+    };
+    onAddGoal({
+      id: `g-${Date.now()}`,
+      type,
+      title: title.trim() || 'Новая цель',
+      exerciseId: type === 'weight' || type === 'reps' ? exerciseId : undefined,
+      bodyField: type === 'body' ? bodyField : undefined,
+      targetValue: Number(targetValue),
+      unit: unitMap[type],
+    });
+    setTitle('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Цели и достижения</h1>
+        <p className="text-sm text-zinc-400 mt-1">Ставьте спортивные цели и получайте награды за прогресс</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form onSubmit={handleSubmit} className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-3 h-fit">
+          <h2 className="text-base font-semibold text-white">Поставить новую цель</h2>
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Тип цели</label>
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+            >
+              <option value="weight">Увеличить рабочий вес</option>
+              <option value="reps">Улучшить повторения</option>
+              <option value="frequency">Регулярность (в неделю)</option>
+              <option value="total_workouts">Количество тренировок</option>
+              <option value="body">Показатели тела</option>
+            </select>
+          </div>
+          {(type === 'weight' || type === 'reps') && (
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Упражнение</label>
+              <select
+                value={exerciseId}
+                onChange={(e) => setExerciseId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+              >
+                {exercisesLibrary.map((ex) => (
+                  <option key={ex.id} value={ex.id}>{ex.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {type === 'body' && (
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Параметр тела</label>
+              <select
+                value={bodyField}
+                onChange={(e) => setBodyField(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+              >
+                {BODY_METRICS.map((m) => (
+                  <option key={m.key} value={m.key}>{m.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Название цели</label>
+            <input
+              type="text"
+              required
+              placeholder="Напр.: Приседания 120 кг"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Целевое значение</label>
+            <input
+              type="number"
+              step="0.5"
+              required
+              value={targetValue}
+              onChange={(e) => setTargetValue(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white"
+            />
+          </div>
+          <button type="submit" className="w-full py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-sm">
+            Добавить цель
+          </button>
+        </form>
+
+        <div className="lg:col-span-2 space-y-3">
+          {goals.map((g) => (
+            <div key={g.id} className="p-4 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-white">{g.title}</span>
+                  {g.achieved && (
+                    <span className="px-2 py-0.5 rounded-full bg-lime-400 text-zinc-950 text-[10px] font-bold">
+                      ДОСТИГНУТО
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-mono text-lime-400 font-bold">{g.pct}%</span>
+                  <button onClick={() => onDeleteGoal(g.id)} className="text-zinc-500 hover:text-red-400">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="w-full h-2.5 bg-zinc-900 rounded-full overflow-hidden">
+                <div className="h-full bg-lime-400 rounded-full transition-all duration-500" style={{ width: `${g.pct}%` }} />
+              </div>
+              <div className="text-xs text-zinc-400">
+                Текущий результат: <span className="text-white font-medium">{g.current} {g.unit}</span> / Цель: <span className="text-white">{g.targetValue} {g.unit}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <Award className="w-5 h-5 text-lime-400" /> Достижения и награды
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {achievements.map((a) => {
+            const Icon = a.icon;
+            return (
+              <div
+                key={a.id}
+                className={`p-4 rounded-2xl border transition ${
+                  a.unlocked
+                    ? 'bg-lime-400/10 border-lime-400/40'
+                    : 'bg-[#121216] border-zinc-800/80 opacity-70'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      a.unlocked ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-800 text-zinc-500'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-white text-sm">{a.title}</div>
+                    <div className="text-xs text-zinc-400 mt-0.5">{a.desc}</div>
+                    <div className="text-[11px] font-mono mt-2 text-lime-400">
+                      {a.unlocked ? 'Разблокировано' : `${a.progress} / ${a.target}`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. WORKOUT CALENDAR VIEW
+// ============================================================================
+
+function CalendarView({ workouts, plannedWorkouts, onAddPlanned, onDeletePlanned, onToggleMissed, onCompletePlanned }) {
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [selectedDay, setSelectedDay] = useState(toISODate(0));
+  const [planTitle, setPlanTitle] = useState('');
+  const [planMuscles, setPlanMuscles] = useState(['Грудь']);
+
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
+  const monthName = currentMonth.toLocaleString('ru-RU', { month: 'long', year: 'numeric' });
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    cells.push({ day: d, iso });
+  }
+
+  const dayWorkouts = workouts.filter((w) => w.date === selectedDay);
+  const dayPlanned = plannedWorkouts.filter((p) => p.date === selectedDay);
+
+  const handlePlanSubmit = (e) => {
+    e.preventDefault();
+    onAddPlanned({
+      id: `p-${Date.now()}`,
+      date: selectedDay,
+      title: planTitle.trim() || 'Запланированная тренировка',
+      muscleGroups: planMuscles,
+      status: 'planned',
+    });
+    setPlanTitle('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white">Календарь тренировок</h1>
+        <p className="text-sm text-zinc-400 mt-1">Выполненные, пропущенные и запланированные занятия</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 p-5 rounded-2xl bg-[#121216] border border-zinc-800/80">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-white capitalize">{monthName}</h2>
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
+                className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
+                className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-zinc-500 mb-2">
+            {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
+              <div key={d} className="py-1 font-medium">{d}</div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {cells.map((cell, idx) => {
+              if (!cell) return <div key={`empty-${idx}`} className="h-14 sm:h-16" />;
+              const hasDone = workouts.some((w) => w.date === cell.iso);
+              const hasMissed = plannedWorkouts.some((p) => p.date === cell.iso && p.status === 'missed');
+              const hasPlanned = plannedWorkouts.some((p) => p.date === cell.iso && p.status === 'planned');
+              const isSelected = selectedDay === cell.iso;
+
+              return (
+                <button
+                  key={cell.iso}
+                  onClick={() => setSelectedDay(cell.iso)}
+                  className={`h-14 sm:h-16 rounded-xl border p-1.5 flex flex-col items-center justify-between transition ${
+                    isSelected
+                      ? 'bg-lime-400/15 border-lime-400 text-white'
+                      : 'bg-zinc-900/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
+                  }`}
+                >
+                  <span className="text-xs font-semibold">{cell.day}</span>
+                  <div className="flex gap-1">
+                    {hasDone && <span className="w-2 h-2 rounded-full bg-lime-400" title="Выполнено" />}
+                    {hasPlanned && <span className="w-2 h-2 rounded-full bg-sky-400" title="Запланировано" />}
+                    {hasMissed && <span className="w-2 h-2 rounded-full bg-red-500" title="Пропущено" />}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-4 mt-4 pt-3 border-t border-zinc-800 text-xs text-zinc-400">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-lime-400" /> Выполнено</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Запланировано</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Пропущено</span>
+          </div>
+        </div>
+
+        <div className="p-5 rounded-2xl bg-[#121216] border border-zinc-800/80 space-y-4 h-fit">
+          <h3 className="text-base font-bold text-white">События на {formatDateRu(selectedDay)}</h3>
+
+          {dayWorkouts.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-lime-400 uppercase">Выполнено</div>
+              {dayWorkouts.map((w) => (
+                <div key={w.id} className="p-3 rounded-xl bg-zinc-900 border border-lime-400/30 text-xs">
+                  <div className="font-semibold text-white">{w.title}</div>
+                  <div className="text-zinc-400 mt-0.5">
+                    {calcWorkoutVolume(w).toLocaleString('ru-RU')} кг • {w.duration} мин
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {dayPlanned.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-sky-400 uppercase">План / Статус</div>
+              {dayPlanned.map((p) => (
+                <div key={p.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs space-y-2">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <div className="font-semibold text-white">{p.title}</div>
+                      <div className="text-zinc-400">{(p.muscleGroups || []).join(', ')}</div>
+                    </div>
+                    <button onClick={() => onDeletePlanned(p.id)} className="text-zinc-500 hover:text-red-400">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => onCompletePlanned(p)}
+                      className="flex-1 py-1.5 rounded-lg bg-lime-400 text-zinc-950 font-semibold"
+                    >
+                      Выполнить
+                    </button>
+                    <button
+                      onClick={() => onToggleMissed(p.id)}
+                      className={`px-2.5 py-1.5 rounded-lg border ${
+                        p.status === 'missed'
+                          ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                          : 'bg-zinc-800 border-zinc-700 text-zinc-300'
+                      }`}
+                    >
+                      {p.status === 'missed' ? 'Пропущено' : 'Пропуск'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {dayWorkouts.length === 0 && dayPlanned.length === 0 && (
+            <p className="text-xs text-zinc-500">На эту дату тренировок нет.</p>
+          )}
+
+          <form onSubmit={handlePlanSubmit} className="pt-4 border-t border-zinc-800 space-y-3">
+            <div className="text-xs font-semibold text-zinc-300">Запланировать тренировку</div>
+            <input
+              type="text"
+              required
+              placeholder="Название (напр. День ног)"
+              value={planTitle}
+              onChange={(e) => setPlanTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white"
+            />
+            <div className="flex flex-wrap gap-1">
+              {MUSCLE_GROUPS.map((mg) => (
+                <button
+                  type="button"
+                  key={mg}
+                  onClick={() =>
+                    setPlanMuscles((prev) => (prev.includes(mg) ? prev.filter((x) => x !== mg) : [...prev, mg]))
+                  }
+                  className={`px-2 py-1 rounded text-[10px] font-medium ${
+                    planMuscles.includes(mg) ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-900 text-zinc-400'
+                  }`}
+                >
+                  {mg}
+                </button>
+              ))}
+            </div>
+            <button type="submit" className="w-full py-2 rounded-xl bg-lime-400 hover:bg-lime-300 text-zinc-950 font-semibold text-xs">
+              Запланировать на {formatDateRu(selectedDay)}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
